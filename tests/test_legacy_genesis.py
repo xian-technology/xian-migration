@@ -226,6 +226,27 @@ class LegacyGenesisTests(unittest.TestCase):
             parse_legacy_export(data)
 
 
+class AuthorityImportTests(unittest.TestCase):
+    def test_legacy_export_cannot_introduce_native_custody_or_consensus_bindings(self):
+        for key in (
+            "_accounts.policy",
+            f"_accounts.records:{HOLDER}",
+            "validators.consensus_key_type",
+            f"validators.consensus_public_keys:{NODE}",
+        ):
+            data = _legacy_export_data()
+            contract, _, _ = key.partition(".")
+            data["genesis"].extend(
+                [
+                    {"key": f"{contract}.__code__", "value": "legacy code"},
+                    {"key": key, "value": "untrusted legacy value"},
+                ]
+            )
+            export = parse_legacy_export(data)
+            with self.assertRaisesRegex(LegacyMigrationError, "authority"):
+                build_legacy_migration_genesis(export, _options())
+
+
 class ExplicitBundleTests(unittest.TestCase):
     def test_network_and_contract_directory_are_required(self):
         base = {"chain_id": "migration-test", "genesis_time": "2026-11-01T00:00:00Z"}

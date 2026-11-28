@@ -743,6 +743,15 @@ def build_legacy_migration_genesis(
             return build_legacy_migration_genesis(export, options, storage_home=Path(tmp_dir))
 
     genesis_time = normalize_genesis_time(options.genesis_time)
+    if "_accounts" in export.contracts:
+        raise LegacyMigrationError("legacy export cannot supply native account authority")
+    validators_contract = export.contracts.get("validators")
+    if validators_contract is not None:
+        for key in validators_contract.state:
+            if key.partition(DELIMITER)[0] in {"consensus_key_type", "consensus_public_keys"}:
+                raise LegacyMigrationError(
+                    f"legacy export cannot supply validator authority: {key}"
+                )
     contracts_dir = Path(options.contracts_dir)
     unknown = (set(options.source_overrides) | set(options.skip_contracts)) - set(export.contracts)
     if unknown:

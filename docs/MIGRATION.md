@@ -89,6 +89,13 @@ override or an explicit skip.
 
 ### System contracts
 
+The importer refuses legacy exports that supply `_accounts` or the native
+validator fields `consensus_key_type` and `consensus_public_keys`. A legacy
+contract's state cannot establish account custody or select a new validator
+signing key in the target genesis. The default import preserves existing
+holder addresses. A separate custody manifest and explicit launch decision
+are required for any post-quantum migration of those accounts.
+
 The target network bundle's system contracts are deployed first, exactly as on
 a fresh network. Legacy state is then layered on top:
 
