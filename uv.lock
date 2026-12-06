@@ -577,7 +577,7 @@ vm = [
 [[package]]
 name = "xian-tech-accounts"
 version = "0.1.3"
-source = { git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-accounts&rev=48166d30165a09ff350bab31c27b164fb637bf07#48166d30165a09ff350bab31c27b164fb637bf07" }
+source = { git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-accounts&rev=57ec0ea70274edfa02024984f225efdcbae2b752#57ec0ea70274edfa02024984f225efdcbae2b752" }
 dependencies = [
     { name = "pynacl" },
 ]
@@ -585,12 +585,12 @@ dependencies = [
 [[package]]
 name = "xian-tech-compiler-core"
 version = "0.2.0"
-source = { git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-compiler-core&rev=48166d30165a09ff350bab31c27b164fb637bf07#48166d30165a09ff350bab31c27b164fb637bf07" }
+source = { git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-compiler-core&rev=57ec0ea70274edfa02024984f225efdcbae2b752#57ec0ea70274edfa02024984f225efdcbae2b752" }
 
 [[package]]
 name = "xian-tech-contracting"
 version = "1.1.3"
-source = { git = "https://github.com/xian-technology/xian-contracting?rev=48166d30165a09ff350bab31c27b164fb637bf07#48166d30165a09ff350bab31c27b164fb637bf07" }
+source = { git = "https://github.com/xian-technology/xian-contracting?rev=57ec0ea70274edfa02024984f225efdcbae2b752#57ec0ea70274edfa02024984f225efdcbae2b752" }
 dependencies = [
     { name = "cachetools" },
     { name = "lmdb" },
@@ -622,11 +622,11 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "xian-tech-abci", extras = ["vm"], git = "https://github.com/xian-technology/xian-abci?rev=8cd5231fa64d2a2f66ee5d20442e1f66ab9e3131" },
-    { name = "xian-tech-accounts", git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-accounts&rev=48166d30165a09ff350bab31c27b164fb637bf07" },
-    { name = "xian-tech-compiler-core", git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-compiler-core&rev=48166d30165a09ff350bab31c27b164fb637bf07" },
-    { name = "xian-tech-contracting", git = "https://github.com/xian-technology/xian-contracting?rev=48166d30165a09ff350bab31c27b164fb637bf07" },
-    { name = "xian-tech-runtime-types", git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-runtime-types&rev=48166d30165a09ff350bab31c27b164fb637bf07" },
-    { name = "xian-tech-vm-core", git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-vm-core&rev=48166d30165a09ff350bab31c27b164fb637bf07" },
+    { name = "xian-tech-accounts", git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-accounts&rev=57ec0ea70274edfa02024984f225efdcbae2b752" },
+    { name = "xian-tech-compiler-core", git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-compiler-core&rev=57ec0ea70274edfa02024984f225efdcbae2b752" },
+    { name = "xian-tech-contracting", git = "https://github.com/xian-technology/xian-contracting?rev=57ec0ea70274edfa02024984f225efdcbae2b752" },
+    { name = "xian-tech-runtime-types", git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-runtime-types&rev=57ec0ea70274edfa02024984f225efdcbae2b752" },
+    { name = "xian-tech-vm-core", git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-vm-core&rev=57ec0ea70274edfa02024984f225efdcbae2b752" },
 ]
 
 [package.metadata.requires-dev]
@@ -639,12 +639,12 @@ dev = [
 [[package]]
 name = "xian-tech-runtime-types"
 version = "0.1.5"
-source = { git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-runtime-types&rev=48166d30165a09ff350bab31c27b164fb637bf07#48166d30165a09ff350bab31c27b164fb637bf07" }
+source = { git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-runtime-types&rev=57ec0ea70274edfa02024984f225efdcbae2b752#57ec0ea70274edfa02024984f225efdcbae2b752" }
 
 [[package]]
 name = "xian-tech-vm-core"
 version = "0.1.2"
-source = { git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-vm-core&rev=48166d30165a09ff350bab31c27b164fb637bf07#48166d30165a09ff350bab31c27b164fb637bf07" }
+source = { git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-vm-core&rev=57ec0ea70274edfa02024984f225efdcbae2b752#57ec0ea70274edfa02024984f225efdcbae2b752" }
 dependencies = [
     { name = "xian-tech-contracting" },
 ]
