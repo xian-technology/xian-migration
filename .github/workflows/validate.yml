@@ -43,6 +43,9 @@ jobs:
         run: |
           python -m pip install uv==0.13.6
           rustup show
+      - name: Audit locked Python dependencies
+        run: uvx --from uv==0.13.10 uv audit --frozen
+
       - name: Validate pinned migration tool
         run: ./scripts/validate.sh
       - name: Record resolved inputs
