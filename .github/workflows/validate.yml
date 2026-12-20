@@ -42,7 +42,7 @@ jobs:
           path: xian-configs
       - name: Install tools
         run: |
-          python -m pip install uv==0.13.6
+          python -m pip install uv==0.14.0
           rustup show
       - name: Check out the pinned migration runtime
         uses: actions/checkout@v7
@@ -63,10 +63,16 @@ jobs:
         run: uvx --from uv==0.13.10 uv audit --frozen
 
       - name: Validate pinned migration tool
+        # Match the historical runtime's libmpdec 4 build.
+        env:
+          UV_MANAGED_PYTHON: '1'
+          UV_PYTHON: '3.14.11'
         run: ./scripts/validate.sh
       - name: Record resolved inputs
         if: always()
         run: |
-          cat runtime-manifest.json >> "$GITHUB_STEP_SUMMARY"
-          git rev-parse HEAD >> "$GITHUB_STEP_SUMMARY"
-          git -C ../xian-configs rev-parse HEAD >> "$GITHUB_STEP_SUMMARY"
+          {
+            cat runtime-manifest.json
+            git rev-parse HEAD
+            git -C ../xian-configs rev-parse HEAD
+          } >> "$GITHUB_STEP_SUMMARY"
