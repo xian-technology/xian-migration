@@ -33,7 +33,7 @@ def _parse_override(value: str) -> tuple[str, Path]:
 def build_parser() -> ArgumentParser:
     parser = ArgumentParser(
         description=(
-            "Build a genesis.json for the current runtime from a legacy Xian "
+            "Build an offline V1 application genesis from a legacy Xian "
             "exported_state.json (contracts, state and nonces)"
         )
     )

@@ -118,7 +118,7 @@ the intended committed nonce for every imported account.
 ### Heights
 
 By default the new chain continues the legacy numbering:
-`abci_genesis.number` is the export height and CometBFT `initial_height` is
+`abci_genesis.number` is the export height and `initial_height` is
 that height plus one. Use `--initial-height` to choose otherwise. The genesis
 records the legacy app hash, height and export SHA-256 under
 `abci_genesis.migration`.
@@ -149,11 +149,9 @@ repair those differences; operators must decide their treatment separately.
   `ForeignHash` no longer see allowances there.
 - **Validator keys.** The default validator set is the legacy
   `masternodes.nodes` list, with equal power. Pass `--validator PUBKEY[:POWER]`
-  to choose explicitly. Every validator needs its consensus key in place
-  before launch.
-- **Genesis size.** Contract IR makes the genesis large (about 62 MB for
-  `xian-1`). CometBFT's `/genesis` RPC refuses files over 16 MB, so clients
-  must use `/genesis_chunked`.
+  to choose explicitly. The result records validator accounts in application
+  state and the report. Consensus configuration and signing keys are outside
+  the scope of this offline export.
 
 ## Execution compatibility evidence
 

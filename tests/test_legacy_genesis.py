@@ -115,6 +115,11 @@ class LegacyGenesisTests(unittest.TestCase):
         self.assertEqual(verification["app_hash"], self.result.genesis["app_hash"])
         self.assertEqual(verification["nonces_verified"], 2)
 
+    def test_verifier_rejects_mismatched_application_hash(self):
+        changed = {**self.result.genesis, "app_hash": "0" * 64}
+        with self.assertRaisesRegex(LegacyMigrationError, "app_hash"):
+            verify_migration_genesis(changed, self.export, self.result.report)
+
     def test_build_is_reproducible(self):
         again = build_legacy_migration_genesis(self.export, _options())
         self.assertEqual(encode(again.genesis), encode(self.result.genesis))
@@ -174,7 +179,10 @@ class LegacyGenesisTests(unittest.TestCase):
 
     def test_validators_and_foundation_owner_come_from_legacy_state(self):
         self.assertEqual(self.state["foundation.owner"], HOLDER)
-        self.assertEqual(len(self.result.genesis["validators"]), 1)
+        self.assertEqual(
+            set(self.result.genesis),
+            {"chain_id", "genesis_time", "initial_height", "app_hash", "abci_genesis"},
+        )
         self.assertEqual(self.result.report["target"]["validators"][0]["public_key"], NODE)
 
     def test_uncompilable_contract_stops_the_build(self):

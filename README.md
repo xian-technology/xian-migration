@@ -3,7 +3,8 @@
 Offline tooling for rehearsing a migration from Xian's legacy CPython engine
 to the archived V1 test configuration. It recovers contract source, recompiles
 contracts, carries state and nonces, and verifies the resulting genesis by
-replaying its state. The tool runs independently of the node. Fresh V2 networks
+replaying its state. The output contains only application genesis and
+metadata. It cannot start a consensus node by itself. The tool runs independently of the node. Fresh V2 networks
 start from their own genesis.
 
 ## Quick Start

@@ -2,8 +2,8 @@
 
 The legacy node's ``export_state`` tool writes ``exported_state.json`` with the
 full contract key/value state (``genesis``) and the per-sender nonces
-(``nonces``). This module turns such an export into a genesis for the current
-runtime:
+(``nonces``). This module builds an offline application genesis for the pinned
+V1 rehearsal:
 
 1. deploy the target network bundle's system contracts (currency, validators,
    governance, ...) exactly as a fresh network would;
@@ -41,8 +41,6 @@ from contracting.storage.driver import Driver
 from xian.constants import Constants
 from xian.genesis_builder import (
     DEFAULT_PRESET_GENESIS_PRIVATE_KEY,
-    build_cometbft_genesis,
-    build_validator_genesis_entry_from_public_key,
     deploy_bundle_contracts,
     finalize_genesis_block,
     load_contract_bundle_config,
@@ -732,6 +730,18 @@ def _migration_report(
     return report
 
 
+def _reject_imported_authority(export: LegacyExport) -> None:
+    if "_accounts" in export.contracts:
+        raise LegacyMigrationError("legacy export cannot supply native account authority")
+    validators_contract = export.contracts.get("validators")
+    if validators_contract is not None:
+        for key in validators_contract.state:
+            if key.partition(DELIMITER)[0] in {"consensus_key_type", "consensus_public_keys"}:
+                raise LegacyMigrationError(
+                    f"legacy export cannot supply validator authority: {key}"
+                )
+
+
 def build_legacy_migration_genesis(
     export: LegacyExport,
     options: LegacyMigrationOptions,
@@ -743,15 +753,7 @@ def build_legacy_migration_genesis(
             return build_legacy_migration_genesis(export, options, storage_home=Path(tmp_dir))
 
     genesis_time = normalize_genesis_time(options.genesis_time)
-    if "_accounts" in export.contracts:
-        raise LegacyMigrationError("legacy export cannot supply native account authority")
-    validators_contract = export.contracts.get("validators")
-    if validators_contract is not None:
-        for key in validators_contract.state:
-            if key.partition(DELIMITER)[0] in {"consensus_key_type", "consensus_public_keys"}:
-                raise LegacyMigrationError(
-                    f"legacy export cannot supply validator authority: {key}"
-                )
+    _reject_imported_authority(export)
     contracts_dir = Path(options.contracts_dir)
     unknown = (set(options.source_overrides) | set(options.skip_contracts)) - set(export.contracts)
     if unknown:
@@ -808,18 +810,13 @@ def build_legacy_migration_genesis(
         "export_sha256": export.sha256,
     }
     abci_genesis["migration"] = migration_meta
-    genesis = build_cometbft_genesis(
-        chain_id=options.chain_id,
-        abci_genesis=abci_genesis,
-        validators=[
-            build_validator_genesis_entry_from_public_key(
-                public_key_hex=v.public_key, power=v.power, name=v.name
-            )
-            for v in validators
-        ],
-        genesis_time=genesis_time,
-    )
-    genesis["initial_height"] = str(initial_height)
+    genesis = {
+        "chain_id": options.chain_id,
+        "genesis_time": genesis_time,
+        "initial_height": str(initial_height),
+        "app_hash": abci_genesis["hash"],
+        "abci_genesis": abci_genesis,
+    }
     return LegacyMigrationResult(
         genesis=genesis, report=report, recovered_sources=builder.recovered_sources
     )
@@ -936,8 +933,8 @@ def verify_migration_genesis(
 ) -> dict[str, Any]:
     """Replay ``abci_genesis`` as InitChain does and check it against the export.
 
-    The genesis is round-tripped through JSON first so the check covers what a
-    node actually reads from ``genesis.json``. It checks the state root, every
+    The genesis is round-tripped through JSON first so the check covers the
+    serialized application state in ``genesis.json`. It checks the state root, every
     nonce, every migrated user contract's artifacts and every one of its state
     values, and the currency ledger.
     """
@@ -956,7 +953,7 @@ def verify_migration_genesis(
             f"replayed state root {root} != genesis hash {abci_genesis['hash']}"
         )
     if genesis.get("app_hash") != abci_genesis["hash"]:
-        raise LegacyMigrationError("cometbft app_hash does not match abci_genesis.hash")
+        raise LegacyMigrationError("app_hash does not match abci_genesis.hash")
 
     problems: list[str] = []
     for sender, nonce in export.nonces.items():
