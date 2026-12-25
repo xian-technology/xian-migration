@@ -1,30 +1,50 @@
 # xian-migration
 
-Offline tooling for rehearsing a migration from Xian's legacy CPython engine
-to the archived V1 test configuration. It recovers contract source, recompiles
-contracts, carries state and nonces, and verifies the resulting genesis by
-replaying its state. The output contains only application genesis and
-metadata. It cannot start a consensus node by itself. The tool runs independently of the node. Fresh V2 networks
-start from their own genesis.
+[![CI](https://github.com/xian-technology/xian-migration/actions/workflows/validate.yml/badge.svg)](https://github.com/xian-technology/xian-migration/actions/workflows/validate.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+`xian-migration` rehearses, offline, the move of a legacy Xian chain (the CPython engine)
+to the archived V1 test configuration. It recovers contract source, recompiles the
+contracts, carries over state and nonces, and proves the result by replaying it.
+
+Networks on the V2 runtime start from their own genesis and do not need this tool. The
+output holds application genesis and metadata only, so it cannot start a consensus node.
+
+## Overview
+
+```mermaid
+flowchart LR
+  Export["exported_state.json of the legacy node"] --> Tool["xian-legacy-genesis"]
+  Contracts["Contracts of xian-configs"] --> Tool
+  Tool --> Genesis["genesis.json"]
+  Tool --> Report["Report and recovered sources"]
+  Genesis --> Replay["State replay check"]
+```
+
+- Legacy transforms live here. Genesis and state primitives come from
+  [`xian-abci`](https://github.com/xian-technology/xian-abci), the compiler from
+  [`xian-contracting`](https://github.com/xian-technology/xian-contracting), both at pinned
+  revisions.
+- The tool needs no node and no Docker service.
+
+## Status
+
+A rehearsal tool. Passing validation does not settle the open decisions about frozen
+streams and allowance readers, which the [migration guide](docs/MIGRATION.md) describes.
+After a migration, keep the exact tool revision, lockfile, input hashes, report and operator
+decisions for audit. The repo can then be archived.
 
 ## Quick Start
 
-Use Python 3.14, uv, and a Rust toolchain to build the pinned native compiler
-and VM dependencies. From this repository:
+You need Python 3.14, [`uv`](https://docs.astral.sh/uv/) and a Rust toolchain, which builds
+the pinned compiler and VM.
 
 ```bash
 uv sync --locked --group dev
 uv run --locked xian-legacy-genesis --help
 ```
 
-The runtime source revisions are pinned in `pyproject.toml` and `uv.lock`.
-The configuration fixture revision is recorded in `runtime-manifest.json`.
-For tests, place that revision of `xian-configs` alongside this repository,
-or set `XIAN_MIGRATION_CONTRACTS_DIR` to its `contracts` directory. Do not
-reset an existing sibling checkout to prepare a rehearsal; use an isolated
-clone when it differs from the recorded revision.
-
-An explicit local rehearsal command is:
+A local rehearsal, with every input given explicitly:
 
 ```bash
 uv run --locked xian-legacy-genesis \
@@ -38,21 +58,31 @@ uv run --locked xian-legacy-genesis \
   --output /path/to/rehearsal/genesis.json
 ```
 
-Review the accompanying report and recovered sources before accepting a
-migration. Passing validation does not resolve the frozen-stream and
-allowance-reader compatibility decisions described in the migration guide.
+Review the report and the recovered sources before you accept a migration.
 
-## Scope
+## Configuration
 
-- Legacy-specific transforms live here; generic genesis and state primitives
-  are imported from `xian-abci`, with compilation supplied by `xian-contracting`.
-- Storage-binding collisions require reviewed source overrides or explicit
-  skips. The tool does not automatically move user storage keys.
-- Target bundle and network are explicit inputs. No node or Docker service is
-  needed to build and verify an offline genesis.
-- After a migration, retain the exact tool revision, lockfile, input hashes,
-  report and operator decisions for audit and reproducibility. The repository
-  can then be archived independently of the node runtime.
+- The runtime revisions are pinned in `pyproject.toml` and `uv.lock`, the revision of the
+  configuration fixtures in `runtime-manifest.json`.
+- The tests need that revision of `xian-configs` beside this repo, or its `contracts`
+  directory in `XIAN_MIGRATION_CONTRACTS_DIR`. If your checkout differs, use a separate
+  clone. Do not reset it.
+
+## Principles
+
+- **Explicit inputs.** The target bundle and network are never guessed.
+- **No silent key moves.** A storage-binding collision needs a reviewed source override or an
+  explicit skip.
+- **Reproducible.** The same inputs give the same genesis.
+- **Independent of the node.** Generic code stays in the runtime repos.
+
+## Key Directories
+
+- `src/` — the `xian_migration` package and its command
+- `scripts/` — `validate.sh`, the complete check
+- `tests/` — tests with synthetic exports and temporary storage
+- `docs/` — migration guide, architecture and backlog
+- `runtime-manifest.json` — pinned configuration revision
 
 ## Validation
 
@@ -61,17 +91,19 @@ allowance-reader compatibility decisions described in the migration guide.
 uv run --locked pytest --cov=xian_migration --cov-report=term-missing
 ```
 
-Tests use synthetic state exports and temporary storage. They cover source
-recovery, balances, nonces, timestamps, reproducibility, storage identity, and
-the installed command-line workflow. The validation script installs from
-`uv.lock` into a disposable environment and tests the installed package.
-The editable environment from the quick start is available for development.
+`validate.sh` installs from `uv.lock` into a disposable environment and tests the installed
+package. The tests cover source recovery, balances, nonces, timestamps, reproducibility,
+storage identity and the command line.
 
 ## Related Docs
 
-- [AGENTS.md](AGENTS.md) — contributor workflow
-- [Migration guide](docs/MIGRATION.md) — transformations and compatibility
-- [Architecture](docs/ARCHITECTURE.md) — ownership and dependencies
-- [Backlog](docs/BACKLOG.md) — unresolved migration decisions
-- [Source provenance](PROVENANCE.md) — original implementation and repairs
-- [Workspace conventions](https://github.com/xian-technology/xian-meta)
+- [AGENTS.md](AGENTS.md) — guidance for AI agents and contributors
+- [docs/MIGRATION.md](docs/MIGRATION.md) — transformations and compatibility
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — components and dependency direction
+- [docs/BACKLOG.md](docs/BACKLOG.md) — open migration decisions
+- [PROVENANCE.md](PROVENANCE.md) — original implementation and repairs
+- [`xian-meta`](https://github.com/xian-technology/xian-meta) — shared rules of the workspace
+
+## License
+
+MIT, see [LICENSE](LICENSE).

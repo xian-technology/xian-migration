@@ -1,5 +1,11 @@
 # Source
 
-`xian_migration` owns the offline migration package and CLI. Runtime/compiler
-primitives remain external dependencies. See docs/ARCHITECTURE.md before
-changing conversion or verification boundaries.
+## Contents
+
+- `xian_migration/` — the offline migration package and its command
+
+## Notes
+
+- Runtime and compiler code are external dependencies. Read
+  [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) before you change how state is converted or
+  verified.

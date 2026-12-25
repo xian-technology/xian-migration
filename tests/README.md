@@ -1,8 +1,17 @@
 # Tests
 
+## Purpose
+
 Synthetic legacy exports exercise source recovery and native genesis replay.
 CLI tests call the package command with temporary files. Never add live exports
 or private keys. Run the suite using the root validation script.
+
+## Contents
+
+- `test_legacy_genesis.py`, `test_legacy_source.py`, `test_legacy_storage_identity.py` and
+  `test_bulk_state_import.py`: conversion of source, storage and state
+- `test_cli.py`: the installed command
+- `legacy_fixtures.py`: builders for the synthetic exports
 
 `test_execution_compatibility.py` compares actual migrated native execution with
 an independent pre-VM capture in `compatibility/legacy_execution.json`. The
