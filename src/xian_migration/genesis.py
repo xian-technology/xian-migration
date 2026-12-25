@@ -934,7 +934,7 @@ def verify_migration_genesis(
     """Replay ``abci_genesis`` as InitChain does and check it against the export.
 
     The genesis is round-tripped through JSON first so the check covers the
-    serialized application state in ``genesis.json`. It checks the state root, every
+    serialized application state in ``genesis.json``. It checks the state root, every
     nonce, every migrated user contract's artifacts and every one of its state
     values, and the currency ledger.
     """
