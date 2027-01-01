@@ -556,8 +556,8 @@ wheels = [
 
 [[package]]
 name = "xian-tech-abci"
-version = "0.14.0"
-source = { git = "https://github.com/xian-technology/xian-abci?rev=4a03ead468d8053906f7cf97aef1e5cfd1f08e12#4a03ead468d8053906f7cf97aef1e5cfd1f08e12" }
+version = "0.15.0"
+source = { git = "https://github.com/xian-technology/xian-abci?rev=d806d7073ad2b8415057f3d27b527baae00e5edb#d806d7073ad2b8415057f3d27b527baae00e5edb" }
 dependencies = [
     { name = "aiohttp" },
     { name = "asyncpg" },
@@ -574,7 +574,7 @@ dependencies = [
 [[package]]
 name = "xian-tech-accounts"
 version = "0.3.0"
-source = { git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-accounts&rev=edd47255d946dc732f84c7a7a1101dea60f60993#edd47255d946dc732f84c7a7a1101dea60f60993" }
+source = { git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-accounts&rev=5c6998e0dd119a7da67a0302a5e42aae7d2b4d96#5c6998e0dd119a7da67a0302a5e42aae7d2b4d96" }
 dependencies = [
     { name = "pynacl" },
 ]
@@ -587,12 +587,12 @@ hybrid = [
 [[package]]
 name = "xian-tech-compiler-core"
 version = "0.4.0"
-source = { git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-compiler-core&rev=edd47255d946dc732f84c7a7a1101dea60f60993#edd47255d946dc732f84c7a7a1101dea60f60993" }
+source = { git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-compiler-core&rev=5c6998e0dd119a7da67a0302a5e42aae7d2b4d96#5c6998e0dd119a7da67a0302a5e42aae7d2b4d96" }
 
 [[package]]
 name = "xian-tech-contracting"
-version = "1.5.0"
-source = { git = "https://github.com/xian-technology/xian-contracting?rev=edd47255d946dc732f84c7a7a1101dea60f60993#edd47255d946dc732f84c7a7a1101dea60f60993" }
+version = "1.6.0"
+source = { git = "https://github.com/xian-technology/xian-contracting?rev=5c6998e0dd119a7da67a0302a5e42aae7d2b4d96#5c6998e0dd119a7da67a0302a5e42aae7d2b4d96" }
 dependencies = [
     { name = "xian-tech-compiler-core" },
     { name = "xian-tech-runtime-types" },
@@ -621,12 +621,12 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "xian-tech-abci", git = "https://github.com/xian-technology/xian-abci?rev=4a03ead468d8053906f7cf97aef1e5cfd1f08e12" },
-    { name = "xian-tech-accounts", git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-accounts&rev=edd47255d946dc732f84c7a7a1101dea60f60993" },
-    { name = "xian-tech-compiler-core", git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-compiler-core&rev=edd47255d946dc732f84c7a7a1101dea60f60993" },
-    { name = "xian-tech-contracting", git = "https://github.com/xian-technology/xian-contracting?rev=edd47255d946dc732f84c7a7a1101dea60f60993" },
-    { name = "xian-tech-runtime-types", git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-runtime-types&rev=edd47255d946dc732f84c7a7a1101dea60f60993" },
-    { name = "xian-tech-vm-core", git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-vm-core&rev=edd47255d946dc732f84c7a7a1101dea60f60993" },
+    { name = "xian-tech-abci", git = "https://github.com/xian-technology/xian-abci?rev=d806d7073ad2b8415057f3d27b527baae00e5edb" },
+    { name = "xian-tech-accounts", git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-accounts&rev=5c6998e0dd119a7da67a0302a5e42aae7d2b4d96" },
+    { name = "xian-tech-compiler-core", git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-compiler-core&rev=5c6998e0dd119a7da67a0302a5e42aae7d2b4d96" },
+    { name = "xian-tech-contracting", git = "https://github.com/xian-technology/xian-contracting?rev=5c6998e0dd119a7da67a0302a5e42aae7d2b4d96" },
+    { name = "xian-tech-runtime-types", git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-runtime-types&rev=5c6998e0dd119a7da67a0302a5e42aae7d2b4d96" },
+    { name = "xian-tech-vm-core", git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-vm-core&rev=5c6998e0dd119a7da67a0302a5e42aae7d2b4d96" },
 ]
 
 [package.metadata.requires-dev]
@@ -638,13 +638,13 @@ dev = [
 
 [[package]]
 name = "xian-tech-runtime-types"
-version = "0.1.9"
-source = { git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-runtime-types&rev=edd47255d946dc732f84c7a7a1101dea60f60993#edd47255d946dc732f84c7a7a1101dea60f60993" }
+version = "0.2.0"
+source = { git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-runtime-types&rev=5c6998e0dd119a7da67a0302a5e42aae7d2b4d96#5c6998e0dd119a7da67a0302a5e42aae7d2b4d96" }
 
 [[package]]
 name = "xian-tech-vm-core"
-version = "0.4.0"
-source = { git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-vm-core&rev=edd47255d946dc732f84c7a7a1101dea60f60993#edd47255d946dc732f84c7a7a1101dea60f60993" }
+version = "0.5.0"
+source = { git = "https://github.com/xian-technology/xian-contracting?subdirectory=packages%2Fxian-vm-core&rev=5c6998e0dd119a7da67a0302a5e42aae7d2b4d96#5c6998e0dd119a7da67a0302a5e42aae7d2b4d96" }
 dependencies = [
     { name = "xian-tech-runtime-types" },
 ]

@@ -4,15 +4,15 @@
   "repos": {
     "xian-abci": {
       "url": "https://github.com/xian-technology/xian-abci",
-      "commit": "4a03ead468d8053906f7cf97aef1e5cfd1f08e12"
+      "commit": "d806d7073ad2b8415057f3d27b527baae00e5edb"
     },
     "xian-contracting": {
       "url": "https://github.com/xian-technology/xian-contracting",
-      "commit": "edd47255d946dc732f84c7a7a1101dea60f60993"
+      "commit": "5c6998e0dd119a7da67a0302a5e42aae7d2b4d96"
     },
     "xian-configs": {
       "url": "https://github.com/xian-technology/xian-configs",
-      "commit": "838514cfa194d9fb0df76e257632bfb4854debce"
+      "commit": "40ddfd24a8d13e966866b5c179ea433078a5acf1"
     }
   },
   "python": "3.14",
