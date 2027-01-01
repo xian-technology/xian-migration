@@ -13,6 +13,7 @@ from xian_migration.genesis import (
     LegacyMigrationError,
     LegacyMigrationOptions,
     build_legacy_migration_genesis,
+    decode_legacy_export,
     load_legacy_export,
     parse_legacy_export,
     verify_migration_genesis,
@@ -77,6 +78,7 @@ def _legacy_export_data():
             entry(f"con_tok.balances:{HOLDER}", 7),
             entry("con_tok.owner", HOLDER),
             entry("con_tok.weights", [-1.25, 0.5]),
+            entry("con_tok.extra", {"rate": 0.75}),
             entry("con_lock.__code__", LEGACY_FSTRING),
             entry("con_lock.__developer__", HOLDER),
             entry("con_lock.data:l1:contract", "con_tok"),
@@ -102,7 +104,9 @@ def _options(**overrides):
 class LegacyGenesisTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.export = parse_legacy_export(decode(encode(_legacy_export_data())), sha256="test")
+        cls.export = parse_legacy_export(
+            decode_legacy_export(json.dumps(_legacy_export_data())), sha256="test"
+        )
         cls.result = build_legacy_migration_genesis(cls.export, _options())
         cls.state = {
             entry["key"]: entry["value"] for entry in cls.result.genesis["abci_genesis"]["genesis"]
@@ -114,6 +118,34 @@ class LegacyGenesisTests(unittest.TestCase):
         )
         self.assertEqual(verification["app_hash"], self.result.genesis["app_hash"])
         self.assertEqual(verification["nonces_verified"], 2)
+
+    def test_verifies_the_serialized_genesis_and_reports_v2(self):
+        disk = json.loads(encode(self.result.genesis))
+        verification = verify_migration_genesis(disk, self.export, self.result.report)
+        self.assertEqual(verification["app_hash"], disk["app_hash"])
+        self.assertEqual(self.result.report["schema"], "xian-legacy-migration-report/v2")
+        self.assertEqual(self.result.report["target"]["vm_profile"], "xian_vm_v2")
+        self.assertEqual(self.result.report["contracts"]["con_tok"]["decimal_values"], 2)
+        self.assertEqual(str(self.state["con_tok.extra"]["rate"]), "0.75")
+        self.assertEqual(
+            self.result.report["summary"]["contracts_with_decimal_values"], ["con_tok"]
+        )
+
+    def test_rejects_incomplete_or_unrelated_migration_reports(self):
+        for field in ("contracts", "source", "schema", "target", "status"):
+            report = copy.deepcopy(self.result.report)
+            if field == "contracts":
+                del report["contracts"]["con_tok"]
+            elif field == "source":
+                report["source"]["export_sha256"] = "0" * 64
+            elif field == "schema":
+                report["schema"] = "xian-legacy-migration-report/v1"
+            elif field == "status":
+                del report["contracts"]["con_tok"]["status"]
+            else:
+                report["target"]["chain_id"] = "another-network"
+            with self.subTest(field=field), self.assertRaisesRegex(LegacyMigrationError, "report"):
+                verify_migration_genesis(self.result.genesis, self.export, report)
 
     def test_verifier_rejects_mismatched_application_hash(self):
         changed = {**self.result.genesis, "app_hash": "0" * 64}
@@ -161,11 +193,12 @@ class LegacyGenesisTests(unittest.TestCase):
         self.assertIn("@export", self.state["con_tok.__source__"])
         self.assertEqual(self.state["con_tok.__developer__"], HOLDER)
         self.assertEqual(self.state[f"con_tok.balances:{HOLDER}"], 7)
-        self.assertEqual(self.state["con_tok.weights"], [-1.25, 0.5])
+        self.assertEqual([str(v) for v in self.state["con_tok.weights"]], ["-1.25", "0.5"])
 
-    def test_compat_rewrite_is_applied_and_reported(self):
+    def test_accepted_fstring_keeps_its_original_expression(self):
         entry = self.result.report["contracts"]["con_lock"]
-        self.assertEqual(entry["compat_rewrites"], {"fstring_string_literals": 1})
+        self.assertNotIn("compat_rewrites", entry)
+        self.assertIn("bad contract {data[", self.result.recovered_sources["con_lock"])
         self.assertIn("con_lock.__xian_ir_v1__", self.state)
 
     def test_retired_system_contracts_are_not_deployed(self):
@@ -188,7 +221,7 @@ class LegacyGenesisTests(unittest.TestCase):
     def test_uncompilable_contract_stops_the_build(self):
         data = _legacy_export_data()
         data["genesis"].append({"key": "con_bad.__code__", "value": "while True:\n    pass\n"})
-        export = parse_legacy_export(decode(encode(data)))
+        export = parse_legacy_export(decode_legacy_export(json.dumps(data)))
         with self.assertRaisesRegex(LegacyMigrationError, "con_bad"):
             build_legacy_migration_genesis(export, _options())
         skipped = build_legacy_migration_genesis(
@@ -196,8 +229,18 @@ class LegacyGenesisTests(unittest.TestCase):
         )
         self.assertEqual(skipped.report["summary"]["user_contracts_skipped"], ["con_bad"])
 
-    def test_disabling_compat_rewrites_fails_loudly(self):
-        with self.assertRaisesRegex(LegacyMigrationError, "con_lock"):
+    def test_compiler_accepts_fstrings_without_compat_rewrites(self):
+        options = _options(compat_rewrites=frozenset(), skip_contracts=frozenset({"con_tok"}))
+        result = build_legacy_migration_genesis(self.export, options)
+        self.assertEqual(
+            result.recovered_sources["con_lock"], self.result.recovered_sources["con_lock"]
+        )
+
+    def test_float_annotations_require_explicitly_enabled_compatibility(self):
+        self.assertEqual(
+            self.result.report["contracts"]["con_tok"]["compat_rewrites"], {"float_annotations": 2}
+        )
+        with self.assertRaisesRegex(LegacyMigrationError, "con_tok"):
             build_legacy_migration_genesis(self.export, _options(compat_rewrites=frozenset()))
 
     def test_source_override_replaces_recovered_source(self):
@@ -266,18 +309,18 @@ class ExplicitBundleTests(unittest.TestCase):
             LegacyMigrationOptions(**base, contracts_dir=CONTRACTS_DIR)
 
     def test_missing_explicit_bundle_does_not_fall_back_to_sibling(self):
-        export = parse_legacy_export(decode(encode(_legacy_export_data())))
+        export = parse_legacy_export(decode_legacy_export(json.dumps(_legacy_export_data())))
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(FileNotFoundError):
                 build_legacy_migration_genesis(export, _options(contracts_dir=Path(directory)))
 
     def test_none_contract_directory_does_not_select_default(self):
-        export = parse_legacy_export(decode(encode(_legacy_export_data())))
+        export = parse_legacy_export(decode_legacy_export(json.dumps(_legacy_export_data())))
         with self.assertRaises(TypeError):
             build_legacy_migration_genesis(export, _options(contracts_dir=None))
 
     def test_relative_explicit_path_is_not_rewritten_on_options(self):
-        export = parse_legacy_export(decode(encode(_legacy_export_data())))
+        export = parse_legacy_export(decode_legacy_export(json.dumps(_legacy_export_data())))
         options = _options(contracts_dir=Path(os.path.relpath(CONTRACTS_DIR)))
         original = options.contracts_dir
         result = build_legacy_migration_genesis(export, options)
@@ -323,7 +366,7 @@ class MigrationVerificationTests(unittest.TestCase):
             entry for entry in data["genesis"] if entry["key"] == f"masternodes.holdings:{HOLDER}"
         )["value"] = 75000
         data["genesis"].append({"key": f"masternodes.holdings:{cls.refund_only}", "value": 25000})
-        cls.export = parse_legacy_export(decode(encode(data)))
+        cls.export = parse_legacy_export(decode_legacy_export(json.dumps(data)))
         cls.result = build_legacy_migration_genesis(cls.export, _options())
 
     def changed_genesis(self, key, value=None, *, remove=False):
@@ -383,7 +426,7 @@ class MigrationVerificationTests(unittest.TestCase):
             if entry["key"] != "currency.balances:masternodes"
             and not entry["key"].startswith("masternodes.holdings:")
         ]
-        export = parse_legacy_export(decode(encode(data)))
+        export = parse_legacy_export(decode_legacy_export(json.dumps(data)))
         result = build_legacy_migration_genesis(export, _options())
         verification = verify_migration_genesis(result.genesis, export, result.report)
         self.assertEqual(verification["app_hash"], result.genesis["app_hash"])
@@ -395,8 +438,17 @@ class MigrationVerificationTests(unittest.TestCase):
 
     def test_missing_native_artifact_is_rejected_even_when_source_exists(self):
         genesis = self.changed_genesis("con_tok.__xian_ir_v1__", remove=True)
-        with self.assertRaisesRegex(LegacyMigrationError, "has no xian_vm_v1 artifacts"):
+        with self.assertRaisesRegex(LegacyMigrationError, "has no xian_vm_v2 artifacts"):
             verify_migration_genesis(genesis, self.export, self.result.report)
+
+    def test_verifier_checks_the_actual_v2_artifacts(self):
+        for key, value in [("con_tok.__xian_ir_v1__", "{}"), ("con_tok.__source__", "other")]:
+            genesis = self.changed_genesis(key, value)
+            with (
+                self.subTest(key=key),
+                self.assertRaisesRegex(LegacyMigrationError, "con_tok.*artifacts"),
+            ):
+                verify_migration_genesis(genesis, self.export, self.result.report)
 
     def test_absent_zero_balance_is_equivalent_to_legacy_zero(self):
         genesis = self.changed_genesis("currency.balances:empty_account", remove=True)
@@ -413,6 +465,41 @@ class MigrationVerificationTests(unittest.TestCase):
         result = build_legacy_migration_genesis(self.export, _options(initial_height=1))
         self.assertEqual(result.genesis["initial_height"], "1")
         self.assertEqual(result.genesis["abci_genesis"]["number"], "0")
+
+
+class LegacyWireTests(unittest.TestCase):
+    def read_value(self, text):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "export.json"
+            path.write_text(
+                '{"genesis":[{"key":"con_tok.__code__","value":"token"},'
+                '{"key":"con_tok.value","value":' + text + "}]}"
+            )
+            return load_legacy_export(path).contracts["con_tok"].state["value"]
+
+    def test_exact_fractions_and_legacy_tags(self):
+        value = self.read_value(
+            '[0.123456789012345678901234567891, {"__fixed__":"1.0E-7"},'
+            '{"__big_int__":"9223372036854775808"}]'
+        )
+        self.assertEqual(str(value[0]), "0.123456789012345678901234567891")
+        self.assertEqual(str(value[1]), "0.0000001")
+        self.assertEqual(value[2], 2**63)
+
+    def test_unrepresentable_or_ambiguous_values_stop_the_import(self):
+        for text in [
+            '{"__fixed__":null}',
+            '{"__fixed__":true}',
+            "1e-31",
+            "1e65",
+            '{"__fixed__":"1e-31"}',
+            "NaN",
+            "Infinity",
+            '{"__fixed__":"1","other":2}',
+            '{"same":1,"same":2}',
+        ]:
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                self.read_value(text)
 
 
 if __name__ == "__main__":

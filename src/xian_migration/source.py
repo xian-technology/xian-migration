@@ -12,7 +12,7 @@ mechanical (see the legacy ``contracting.compilation.compiler``):
 - float literals became ``decimal('<literal>')``
 
 ``recover_legacy_source`` inverts those steps on the AST so the result can be
-recompiled into ``xian_vm_v1`` artifacts. Float literals stay as
+recompiled into ``xian_vm_v2`` artifacts. Float literals stay as
 ``decimal('...')`` calls because that is what the legacy chain executed.
 
 Compatibility rewrites are separate and explicit: they change source text that
@@ -267,11 +267,11 @@ def _concat_part(value: ast.expr) -> ast.expr:
 class _FStringToConcat(ast.NodeTransformer):
     """Rewrite f-strings whose fields contain string literals into concatenation.
 
-    ``xian_vm_v1``'s parser rejects a string literal inside an f-string
+    An older compiler rejected a string literal inside an f-string
     replacement field (``f"{d[k, 'x']}"``). For fields with no conversion and no
     format spec, ``f"a{x}b"`` evaluates exactly like ``'a' + str(x) + 'b'``:
     the same values, left to right, with the same text. F-strings that need any
-    other feature are left untouched so compilation fails loudly instead.
+    other feature are left untouched. The current compiler accepts these fields.
     """
 
     def __init__(self):
@@ -303,6 +303,19 @@ def _rewrite_fstring_string_literals(source: str) -> tuple[str, int]:
     return ast.unparse(tree) + "\n", transformer.rewritten
 
 
+def _rewrite_float_annotations(source: str) -> tuple[str, int]:
+    """The legacy engine used decimal numbers for arguments annotated float."""
+    tree = ast.parse(source)
+    count = 0
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.arg):
+            continue
+        if isinstance(node.annotation, ast.Name) and node.annotation.id == "float":
+            node.annotation.id = "decimal"
+            count += 1
+    return (ast.unparse(tree) + "\n", count) if count else (source, 0)
+
+
 @dataclass(frozen=True)
 class CompatRewrite:
     name: str
@@ -313,6 +326,11 @@ class CompatRewrite:
 COMPAT_REWRITES: dict[str, CompatRewrite] = {
     rewrite.name: rewrite
     for rewrite in (
+        CompatRewrite(
+            name="float_annotations",
+            description="use decimal for legacy float parameter annotations",
+            apply=_rewrite_float_annotations,
+        ),
         CompatRewrite(
             name="fstring_string_literals",
             description=(

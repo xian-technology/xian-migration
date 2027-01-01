@@ -16,12 +16,12 @@ jobs:
         working-directory: xian-migration
     env:
       XIAN_MIGRATION_CONTRACTS_DIR: ${{ github.workspace }}/xian-configs/contracts
-      RUSTUP_TOOLCHAIN: '1.99.1'
+      RUSTUP_TOOLCHAIN: '1.100.0'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: xian-migration
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.14'
       - name: Read configuration pin
@@ -35,7 +35,7 @@ jobs:
               print('configs=' + manifest['repos']['xian-configs']['commit'], file=output)
               print('contracting=' + manifest['repos']['xian-contracting']['commit'], file=output)
           PY
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: xian-technology/xian-configs
           ref: ${{ steps.pins.outputs.configs }}
@@ -45,7 +45,7 @@ jobs:
           python -m pip install uv==0.14.0
           rustup show
       - name: Check out the pinned migration runtime
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: xian-technology/xian-contracting
           ref: ${{ steps.pins.outputs.contracting }}
@@ -55,7 +55,7 @@ jobs:
         run: |
           cargo install cargo-audit --version 0.23.0 --locked
           cargo audit update-db
-          for crate in xian-compiler-core xian-vm-core xian-fastpath-core xian-zk; do
+          for crate in xian-compiler-core xian-vm-core xian-fastpath-core xian-matrict; do
             cargo audit --no-fetch --deny unsound --deny yanked --file "../xian-contracting/packages/$crate/Cargo.lock"
           done
 
@@ -63,7 +63,6 @@ jobs:
         run: uvx --from uv==0.13.10 uv audit --frozen
 
       - name: Validate pinned migration tool
-        # Match the historical runtime's libmpdec 4 build.
         env:
           UV_MANAGED_PYTHON: '1'
           UV_PYTHON: '3.14.11'

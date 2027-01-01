@@ -2,13 +2,13 @@
 
 The legacy node's ``export_state`` tool writes ``exported_state.json`` with the
 full contract key/value state (``genesis``) and the per-sender nonces
-(``nonces``). This module builds an offline application genesis for the pinned
-V1 rehearsal:
+(``nonces``). This module builds an offline application genesis for the current
+V2 runtime:
 
 1. deploy the target network bundle's system contracts (currency, validators,
    governance, ...) exactly as a fresh network would;
 2. recover the authored source of every legacy user contract, recompile it to
-   ``xian_vm_v1`` artifacts and install it with its legacy metadata and state;
+   ``xian_vm_v2`` artifacts and install it with its legacy metadata and state;
 3. carry legacy state of system contracts the bundle replaces across under
    explicit rules (currency balances replace the bundle allocation, allowances
    move to ``approvals``, ...), and retire legacy-only system contracts;
@@ -35,7 +35,7 @@ from pathlib import Path
 from typing import Any
 
 from contracting import constants as contracting_constants
-from contracting.artifacts import build_contract_artifacts
+from contracting.artifacts import XIAN_VM_V2_PROFILE, build_contract_artifacts
 from contracting.names import is_safe_contract_name
 from contracting.storage.driver import Driver
 from xian.constants import Constants
@@ -48,13 +48,13 @@ from xian.genesis_builder import (
     parse_genesis_time,
 )
 from xian.state_root import StateRootCache
-from xian.utils.block import apply_state_changes_from_block
-from xian_runtime_types.decimal import ContractingDecimal
-from xian_runtime_types.encoding import decode, encode
+from xian.utils.block import stage_genesis_state
+from xian_runtime_types.decimal import ContractingDecimal, canonical_fixed
+from xian_runtime_types.encoding import encode, encode_wire
+from xian_runtime_types.numeric_wire import decode_wire_numbers, normalize_wire_numbers
 from xian_runtime_types.time import Datetime
 
 from xian_migration.source import (
-    COMPAT_REWRITES,
     LegacySourceError,
     apply_compat_rewrites,
     recover_legacy_source,
@@ -66,6 +66,7 @@ DELIMITER = contracting_constants.DELIMITER
 LEGACY_CODE_KEY = "__code__"
 LEGACY_OWNER_KEY = "__owner__"
 LEGACY_DEVELOPER_KEY = "__developer__"
+REPORT_SCHEMA = "xian-legacy-migration-report/v2"
 LEGACY_SUBMITTED_KEY = "__submitted__"
 LEGACY_METADATA_KEYS = frozenset(
     {LEGACY_CODE_KEY, LEGACY_OWNER_KEY, LEGACY_DEVELOPER_KEY, LEGACY_SUBMITTED_KEY}
@@ -79,7 +80,7 @@ LEGACY_VALIDATOR_CONTRACT = "masternodes"
 CURRENCY_CONTRACT = "currency"
 FOUNDATION_CONTRACT = "foundation"
 
-DEFAULT_COMPAT_REWRITES = frozenset(COMPAT_REWRITES)
+DEFAULT_COMPAT_REWRITES = frozenset({"float_annotations"})
 SENDER_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -131,7 +132,29 @@ def load_legacy_export(path: Path, *, expected_sha256: str | None = None) -> Leg
         raise LegacyMigrationError(
             f"export sha256 mismatch: expected {expected_sha256}, got {digest}"
         )
-    return parse_legacy_export(decode(raw.decode("utf-8")), sha256=digest)
+    return parse_legacy_export(decode_legacy_export(raw.decode("utf-8")), sha256=digest)
+
+
+def _legacy_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise LegacyMigrationError("duplicate key in legacy JSON object")
+    if set(fields) == {"__fixed__"}:
+        if not isinstance(fields["__fixed__"], str):
+            raise LegacyMigrationError("legacy __fixed__ requires decimal text")
+        fields["__fixed__"] = canonical_fixed(fields["__fixed__"])
+    return fields
+
+
+def decode_legacy_export(text: str) -> dict[str, Any]:
+    """Accept untagged legacy fractions without rounding through a binary float."""
+    try:
+        data = json.loads(
+            text, parse_float=Decimal, parse_constant=Decimal, object_pairs_hook=_legacy_fields
+        )
+        return decode_wire_numbers(normalize_wire_numbers(data))
+    except (TypeError, ArithmeticError) as error:
+        raise LegacyMigrationError(f"unrepresentable legacy value: {error}") from error
 
 
 def _require_contract_code(contracts: dict[str, LegacyContract]) -> None:
@@ -247,18 +270,18 @@ def _as_decimal(value: Any) -> Decimal:
         return Decimal(str(value))
     if isinstance(value, bool) or value is None:
         raise LegacyMigrationError(f"non-numeric balance: {value!r}")
-    if isinstance(value, (int, float, Decimal)):
+    if isinstance(value, (int, Decimal)):
         return Decimal(str(value))
     raise LegacyMigrationError(f"non-numeric balance: {value!r}")
 
 
-def _contains_float(value: Any) -> bool:
-    if isinstance(value, float):
+def _contains_decimal(value: Any) -> bool:
+    if isinstance(value, ContractingDecimal):
         return True
     if isinstance(value, dict):
-        return any(_contains_float(item) for item in value.values())
+        return any(_contains_decimal(item) for item in value.values())
     if isinstance(value, (list, tuple)):
-        return any(_contains_float(item) for item in value)
+        return any(_contains_decimal(item) for item in value)
     return False
 
 
@@ -332,7 +355,9 @@ class _Builder:
         self.report: dict[str, Any] = {
             "contracts": {},
             "system_contracts": {},
-            "warnings": [],
+            "warnings": [
+                "Replay verifies stored data. Rehearse contract calls separately for V2 arithmetic and type compatibility."
+            ],
         }
         self.recovered_sources: dict[str, str] = {}
         self.accounted_keys = 0
@@ -406,7 +431,7 @@ class _Builder:
                 entry["collision_renames"] = recovered.collision_renames
         try:
             artifacts = build_contract_artifacts(
-                module_name=name, source=source, vm_profile="xian_vm_v1"
+                module_name=name, source=source, vm_profile=XIAN_VM_V2_PROFILE
             )
         except Exception as first_error:
             if override is not None or not self.options.compat_rewrites:
@@ -415,7 +440,7 @@ class _Builder:
             if not applied:
                 raise
             artifacts = build_contract_artifacts(
-                module_name=name, source=rewritten, vm_profile="xian_vm_v1"
+                module_name=name, source=rewritten, vm_profile=XIAN_VM_V2_PROFILE
             )
             entry["compat_rewrites"] = applied
             entry["compile_error_before_rewrite"] = str(first_error).splitlines()[0]
@@ -434,7 +459,7 @@ class _Builder:
             self.accounted_keys += len(contract.state) + self._metadata_count(contract)
             return
         if not is_safe_contract_name(name):
-            raise LegacyMigrationError(f"legacy contract name {name!r} is not valid on xian_vm_v1")
+            raise LegacyMigrationError(f"legacy contract name {name!r} is not valid on xian_vm_v2")
 
         artifacts, entry = self.compile_contract(contract)
         submitted = contract.submitted
@@ -452,16 +477,16 @@ class _Builder:
             deployer=None,
             initiator=None,
         )
-        float_values = 0
+        decimal_values = 0
         for variable, value in contract.state.items():
-            if _contains_float(value):
-                float_values += 1
+            if _contains_decimal(value):
+                decimal_values += 1
             self.set(f"{name}{INDEX_SEPARATOR}{variable}", value)
         self.accounted_keys += len(contract.state) + self._metadata_count(contract)
         entry["status"] = "migrated"
         entry["state_keys"] = len(contract.state)
-        if float_values:
-            entry["float_values"] = float_values
+        if decimal_values:
+            entry["decimal_values"] = decimal_values
         self.report["contracts"][name] = entry
 
     @staticmethod
@@ -677,8 +702,8 @@ def _migration_summary(entries: dict, legacy_supply: Decimal, nonce_count: int) 
         "source_overrides": _matching_contracts(entries, "source", "override"),
         "currency_supply": str(legacy_supply),
         "nonces_carried": nonce_count,
-        "contracts_with_float_values": sorted(
-            name for name, entry in entries.items() if entry.get("float_values")
+        "contracts_with_decimal_values": sorted(
+            name for name, entry in entries.items() if entry.get("decimal_values")
         ),
     }
 
@@ -694,7 +719,7 @@ def _migration_report(
     export, options = builder.export, builder.options
     contract_entries = builder.report["contracts"]
     report = {
-        "schema": "xian-legacy-migration-report/v1",
+        "schema": REPORT_SCHEMA,
         "source": {
             "export_sha256": export.sha256,
             "legacy_app_hash": export.source_hash,
@@ -706,6 +731,7 @@ def _migration_report(
         "target": {
             "chain_id": options.chain_id,
             "network_bundle": options.network,
+            "vm_profile": XIAN_VM_V2_PROFILE,
             "genesis_time": genesis_time,
             "initial_height": initial_height,
             "app_hash": app_hash,
@@ -825,18 +851,20 @@ def build_legacy_migration_genesis(
 # --- Verification -----------------------------------------------------------
 
 
-class _ReplayClient:
-    def __init__(self, driver: Driver):
-        self.raw_driver = driver
-
-
-class _ReplayNonces:
-    def __init__(self, driver: Driver):
-        self.driver = driver
-
-    def set_nonce(self, sender: str, value: int) -> None:
-        key = f"{Constants.NONCE_FILENAME}{INDEX_SEPARATOR}{sender}{DELIMITER}"
-        self.driver.apply_writes({key: value})
+def _verify_report(genesis: dict, export: LegacyExport, report: dict) -> None:
+    if report.get("schema") != REPORT_SCHEMA:
+        raise LegacyMigrationError("expected a V2 migration report")
+    if report.get("source", {}).get("export_sha256") != export.sha256:
+        raise LegacyMigrationError("migration report does not match the legacy export")
+    if report.get("target", {}).get("chain_id") != genesis["chain_id"]:
+        raise LegacyMigrationError("migration report targets a different chain")
+    users = report.get("contracts", {})
+    systems = report.get("system_contracts", {})
+    if users.keys() | systems.keys() != export.contracts.keys() or users.keys() & systems.keys():
+        raise LegacyMigrationError("migration report must account for each legacy contract once")
+    for name, entry in users.items():
+        if entry.get("status") not in {"skipped", "migrated"}:
+            raise LegacyMigrationError(f"migration report missing a valid status for {name}")
 
 
 def _verify_storage_identity(export: LegacyExport, report: dict[str, Any]) -> None:
@@ -854,6 +882,19 @@ def _verify_storage_identity(export: LegacyExport, report: dict[str, Any]) -> No
                 raise LegacyMigrationError(str(exc)) from exc
 
 
+def _matching_artifacts(driver: Driver, name: str, entry: dict) -> bool:
+    source = driver.get_contract_source(name)
+    if (
+        not isinstance(source, str)
+        or hashlib.sha256(source.encode()).hexdigest() != entry["source_sha256"]
+    ):
+        return False
+    artifacts = build_contract_artifacts(
+        module_name=name, source=source, vm_profile=XIAN_VM_V2_PROFILE
+    )
+    return driver.get_contract_ir(name) == artifacts["vm_ir_json"]
+
+
 def _verify_contract_values(
     driver: Driver, export: LegacyExport, report: dict, problems: list[str]
 ) -> int:
@@ -862,14 +903,12 @@ def _verify_contract_values(
         if entry.get("status") != "migrated":
             continue
         contract = export.contracts[name]
-        if not driver.has_contract(name) or driver.get_contract_ir(name) is None:
-            problems.append(f"contract {name} has no xian_vm_v1 artifacts")
+        if not _matching_artifacts(driver, name, entry):
+            problems.append(f"contract {name} has no xian_vm_v2 artifacts")
             continue
         for variable, value in contract.state.items():
             actual = driver.get(f"{name}{INDEX_SEPARATOR}{variable}")
-            # init_chain stores top-level floats as decimals; compare encodings
-            expected = ContractingDecimal(str(value)) if isinstance(value, float) else value
-            if encode(actual) != encode(expected):
+            if encode(actual) != encode(value):
                 problems.append(f"value {name}.{variable}")
             checked_values += 1
 
@@ -942,10 +981,12 @@ def verify_migration_genesis(
         with tempfile.TemporaryDirectory() as tmp_dir:
             return verify_migration_genesis(genesis, export, report, storage_home=Path(tmp_dir))
 
+    _verify_report(genesis, export, report)
     _verify_storage_identity(export, report)
-    abci_genesis = decode(encode(genesis))["abci_genesis"]
+    abci_genesis = json.loads(encode_wire(genesis))["abci_genesis"]
     driver = Driver(storage_home=storage_home)
-    apply_state_changes_from_block(_ReplayClient(driver), _ReplayNonces(driver), abci_genesis)
+    stage_genesis_state(driver, abci_genesis)
+    driver.commit()
     driver.flush_cache()
     root = StateRootCache.from_driver(driver).root_hash.hex()
     if root != abci_genesis["hash"]:

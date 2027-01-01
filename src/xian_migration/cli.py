@@ -8,6 +8,7 @@ from pathlib import Path
 from xian_runtime_types.encoding import encode
 
 from xian_migration.genesis import (
+    DEFAULT_COMPAT_REWRITES,
     LegacyMigrationError,
     LegacyMigrationOptions,
     LegacyValidator,
@@ -15,7 +16,6 @@ from xian_migration.genesis import (
     load_legacy_export,
     verify_migration_genesis,
 )
-from xian_migration.source import COMPAT_REWRITES
 
 
 def _parse_validator(value: str) -> LegacyValidator:
@@ -33,7 +33,7 @@ def _parse_override(value: str) -> tuple[str, Path]:
 def build_parser() -> ArgumentParser:
     parser = ArgumentParser(
         description=(
-            "Build an offline V1 application genesis from a legacy Xian "
+            "Build an offline V2 application genesis from a legacy Xian "
             "exported_state.json (contracts, state and nonces)"
         )
     )
@@ -87,7 +87,7 @@ def build_parser() -> ArgumentParser:
     parser.add_argument(
         "--no-compat-rewrites",
         action="store_true",
-        help=f"Disable compatibility rewrites ({', '.join(sorted(COMPAT_REWRITES))})",
+        help=f"Disable compatibility rewrites ({', '.join(sorted(DEFAULT_COMPAT_REWRITES))})",
     )
     parser.add_argument(
         "--no-collision-renames",
@@ -120,7 +120,9 @@ def _options(args, overrides: dict[str, Path]) -> LegacyMigrationOptions:
         initial_height=args.initial_height,
         founder_private_key=args.founder_key,
         validators=args.validator,
-        compat_rewrites=frozenset() if args.no_compat_rewrites else frozenset(COMPAT_REWRITES),
+        compat_rewrites=frozenset()
+        if args.no_compat_rewrites
+        else frozenset(DEFAULT_COMPAT_REWRITES),
         resolve_name_collisions=not args.no_collision_renames,
         source_overrides={
             name: path.read_text(encoding="utf-8") for name, path in overrides.items()

@@ -3,7 +3,7 @@
 Install the pinned standalone package as described in the root README.
 The target network, contracts directory and runtime features are explicit CLI inputs.
 
-`xian-legacy-genesis` builds a `genesis.json` for the pinned V1 test configuration
+`xian-legacy-genesis` builds a `genesis.json` for the pinned V2 runtime
 from the state of a legacy (pre-VM, CPython-engine) Xian chain. The legacy node's
 `xian/tools/export_state.py` writes the input, `exported_state.json`: every
 contract key/value pair (`genesis`) plus every sender nonce (`nonces`).
@@ -26,6 +26,11 @@ decision, and (optionally) the deployed source of every migrated contract for
 review. It verifies the genesis and checks that the artifact paths are distinct
 from each other, the input export, and source overrides before writing files.
 It exits non-zero if verification, path validation, or writing fails.
+The V2 report uses `xian-legacy-migration-report/v2`. Review
+`summary.contracts_with_decimal_values` and each contract’s `decimal_values`
+count, which includes state keys with nested fractions. Verification checks
+the export digest, chain ID and coverage of the legacy contract list.
+Keep the original tool and lockfile to read V1 reports.
 
 ## Reproducibility
 
@@ -43,20 +48,22 @@ The legacy engine stored a transformed module under `<name>.__code__`, not the
 authored source. `xian_migration.source.recover_legacy_source` inverts that
 transform exactly (export decorators, the `____` constructor, `__`-prefixed
 private functions and ORM objects, injected `contract=`/`name=` arguments). The
-recovered source is compiled with the normal linter into `xian_vm_v1`
+recovered source is compiled with the normal linter into `xian_vm_v2`
 artifacts and installed with the legacy `__owner__`, `__developer__` and
-`__submitted__` metadata. Constructors are not re-run; legacy state is copied
-verbatim. Validation against the legacy `xian-1` export: re-running the legacy
+`__submitted__` metadata. Constructors are not re-run; legacy state keeps its original keys. Untagged JSON fractions and legacy
+`__fixed__` values become exact V2 fixed-point decimals. Values that need
+rounding or exceed V2 bounds and duplicate JSON fields stop the import. Validation against the legacy `xian-1` export: re-running the legacy
 compiler on the recovered source reproduces the stored code exactly for 341 of
 345 contracts. The other 4 are the name collisions described below.
 
 Two situations need an explicit, reported adjustment:
 
-- **Compatibility rewrite `fstring_string_literals`.** The current parser
-  rejects string literals inside f-string replacement fields
-  (`f"{data[k, 'x']}"`, `f"{s.strip('a')}"`). Such f-strings are rewritten
-  to `'text ' + str(expr) + ...`, which evaluates identically for fields
-  without conversions or format specs. Disable with `--no-compat-rewrites`.
+- **Compatibility rewrite `float_annotations`.** When compilation fails,
+  the importer can replace a legacy `float` parameter annotation with
+  `decimal`. It records the count and the original compiler error. Disable
+  this change with `--no-compat-rewrites`. A reviewed source override is
+  always compiled as supplied. The compiler accepts string literals in
+  f-string fields, so the default import leaves those expressions intact.
 - **Name collisions without persistent storage.** Legacy privatization let a
   private function or ORM handle share a name with a parameter or exported
   function. Private functions and foreign handles may get fresh names
@@ -81,11 +88,10 @@ A contract that still does not compile stops the build. Fix it with
 `--source-override NAME=PATH` or drop it, together with its state, using
 `--skip-contract NAME`.
 
-Format specifications in f-strings (`f"{x:02d}"`, `f"{v:.2f}"`) are not
-rewritten: the compiler rejects them by design and there is no exact
-equivalent. On `xian-1` seven contracts use them (`con_multi_psv1`,
-`con_price_feed_102025`, `con_ps000`-`con_ps003`, `con_test_pv`) and need an
-override or an explicit skip.
+Test every public call that relies on formatting or arithmetic. V2 rejects
+arithmetic on Booleans and fractional powers of decimals. Those expressions
+can compile and still fail at execution. Review the intended behavior before
+changing any business logic with a source override.
 
 ### System contracts
 
@@ -110,10 +116,8 @@ a fresh network. Legacy state is then layered on top:
 ### Nonces
 
 Each legacy nonce becomes `__n.<sender>:` with the same value. This preserves
-the last committed nonce for the sender. The archived V1 target used by this
-tool requires the next consecutive nonce. When rehearsing a balance import
-into a current V2 network instead, use that network's genesis and verify
-the intended committed nonce for every imported account.
+the last committed nonce for the sender. Check the per-account results in the
+rehearsal. The separate balance-only launch process leaves legacy nonces behind.
 
 ### Heights
 
@@ -163,7 +167,9 @@ export calls, results, writes and events. Its inputs are SHA-256 bound.
 
 The migration test imports that transformed code as an export, runs the real
 source-recovery and genesis pipeline, loads the resulting native artifacts, and
-replays the calls. It checks preserved state without constructor re-execution,
+replays the calls. The fixture confirms that `True + 2` fails on V2. A reviewed
+source override using `1 + 2` for that expression reproduces the six original
+observations without changing the historical capture. It checks preserved state without constructor re-execution,
 imported mutable references, lazy iteration, builtin behavior, hashing aliases,
 events, and rollback followed by another successful transaction.
 
@@ -175,10 +181,6 @@ require representative calls against the authenticated export. Mismatches need
 a reviewed source override or an explicit exclusion and caller review; successful
 compilation alone does not justify accepting different business behavior.
 
-The separate Decimal migration regression recovers a synthetic contract and
-exercises general raw powers, quantization and DecimalTuple fields. It also
-checks that attempting to persist a non-finite result rolls back earlier writes
-and leaves the contract usable for a later call. The pinned runtime implements
-these operations within explicit resource limits; compare real application
-inputs with those limits during rehearsal. This additional synthetic check does
-not settle the production acceptance decisions in the backlog.
+The decimal regression confirms that legacy fractional powers fail without
+committing writes. A separate fixed-point contract exercises exact multiplication,
+rollback after division by zero and a successful follow-up call.

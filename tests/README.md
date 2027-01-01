@@ -19,9 +19,7 @@ capture script binds source and observer hashes and requires successful oracle
 calls before writing evidence. An intentional failure tests rollback and a
 subsequent call. It also covers explicit null metadata entry accounting.
 
-`test_decimal_execution.py` migrates a synthetic legacy compiler-shaped contract
-and checks raw fractional power, Decimal methods/tuple fields, finite-only
-storage rollback and a successful follow-up call. Its recorded power value
-comes from Python 3.12.10/libmpdec 4.0.0. This is a focused runtime-pin regression,
-not an additional authenticated historical contract capture or a production
-migration acceptance gate.
+The legacy Boolean arithmetic probe fails under V2 until the fixture supplies
+an explicit source override. The original observation file remains unchanged.
+`test_decimal_execution.py` verifies that an unsupported fractional power
+leaves state intact and checks native fixed-point storage and rollback.

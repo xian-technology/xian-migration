@@ -31,8 +31,11 @@ class RecoverLegacySourceTests(unittest.TestCase):
 
     def test_recovered_source_compiles_for_the_vm(self):
         source = recover_legacy_source("con_tok", LEGACY_TOKEN).source
+        updated, counts = apply_compat_rewrites(source, allowed={"float_annotations"})
+        self.assertEqual(counts, {"float_annotations": 2})
+        self.assertIn("mint(amount: decimal)", updated)
         artifacts = build_contract_artifacts(
-            module_name="con_tok", source=source, vm_profile="xian_vm_v1"
+            module_name="con_tok", source=updated, vm_profile="xian_vm_v2"
         )
         self.assertTrue(artifacts["vm_ir_json"])
 
@@ -40,7 +43,7 @@ class RecoverLegacySourceTests(unittest.TestCase):
         legacy = "def ____():\n    pass\n@__export('con_named')\ndef seed():\n    return 3\n"
         recovered = recover_legacy_source("con_named", legacy)
         artifacts = build_contract_artifacts(
-            module_name="con_named", source=recovered.source, vm_profile="xian_vm_v1"
+            module_name="con_named", source=recovered.source, vm_profile="xian_vm_v2"
         )
         self.assertIn("@export\ndef seed():", artifacts["source"])
         self.assertIn("@construct\n", artifacts["source"])
@@ -101,7 +104,7 @@ class RecoverLegacySourceTests(unittest.TestCase):
         self.assertEqual(recovered.collision_renames, {"__mean": "mean_private3"})
         self.assertIn("return mean_private3(mean) + mean_private + mean_private2", recovered.source)
         build_contract_artifacts(
-            module_name="con_m", source=recovered.source, vm_profile="xian_vm_v1"
+            module_name="con_m", source=recovered.source, vm_profile="xian_vm_v2"
         )
 
     def test_variable_collision_also_preserves_storage_identity(self):
@@ -125,7 +128,7 @@ class RecoverLegacySourceTests(unittest.TestCase):
         self.assertEqual(recovered.collision_renames, {"__ledger": "ledger_store"})
         self.assertIn("return ledger_store['alice']", recovered.source)
         build_contract_artifacts(
-            module_name="con_f", source=recovered.source, vm_profile="xian_vm_v1"
+            module_name="con_f", source=recovered.source, vm_profile="xian_vm_v2"
         )
 
 
@@ -182,18 +185,21 @@ class CompatRewriteTests(unittest.TestCase):
             "def f(i: str):\n"
             "    assert i == 'x', f\"bad {data[i, 'contract']}.\"\n"
         )
-        with self.assertRaises(Exception):
-            build_contract_artifacts(module_name="con_f", source=source, vm_profile="xian_vm_v1")
+        build_contract_artifacts(module_name="con_f", source=source, vm_profile="xian_vm_v2")
         rewritten, applied = apply_compat_rewrites(source, allowed={"fstring_string_literals"})
         self.assertEqual(applied, {"fstring_string_literals": 1})
         self.assertIn("'bad ' + str(data[i, 'contract']) + '.'", rewritten)
-        build_contract_artifacts(module_name="con_f", source=rewritten, vm_profile="xian_vm_v1")
+        build_contract_artifacts(module_name="con_f", source=rewritten, vm_profile="xian_vm_v2")
 
     def test_fstring_with_format_spec_is_left_alone(self):
         source = "@export\ndef f(i: str):\n    return f\"{i.strip('a'):>5}\"\n"
         rewritten, applied = apply_compat_rewrites(source, allowed={"fstring_string_literals"})
         self.assertEqual(applied, {})
         self.assertEqual(rewritten, source)
+
+    def test_float_rewrite_preserves_unannotated_calls_and_names(self):
+        source = "def quote(amount,price: decimal):\n    return 'float'\n"
+        self.assertEqual(apply_compat_rewrites(source, allowed={"float_annotations"}), (source, {}))
 
     def test_unknown_rewrite_is_rejected(self):
         with self.assertRaises(LegacySourceError):

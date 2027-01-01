@@ -37,3 +37,22 @@ def peek(token: str):
     __other = ForeignHash(foreign_contract=token, foreign_name='balances', contract='con_tok', name='other')
     return __other[ctx.caller]
 """
+
+
+def run_migrated_call(driver, *, contract_name, function_name, kwargs, meter=False):
+    """Run on a disposable overlay. The independent capture applies writes itself."""
+    import xian_vm_core
+
+    storage, pending = driver.committed_storage()
+    return xian_vm_core.execute_tx(
+        storage,
+        pending.snapshot(),
+        sender="alice",
+        contract_name=contract_name,
+        function_name=function_name,
+        kwargs=kwargs,
+        context={"signer": "alice", "caller": "alice", "this": contract_name},
+        meter=meter,
+        chi_budget=12000,
+        protocol=xian_vm_core.NEWEST_RELEASE_PROTOCOL,
+    )

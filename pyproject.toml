@@ -11,12 +11,12 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.14,<3.15"
 dependencies = [
-  "xian-tech-abci[vm] @ git+https://github.com/xian-technology/xian-abci@8cd5231fa64d2a2f66ee5d20442e1f66ab9e3131",
-  "xian-tech-contracting @ git+https://github.com/xian-technology/xian-contracting@4ae7060f8aa09bb0a0dd92930fd22508cbf70810",
-  "xian-tech-accounts @ git+https://github.com/xian-technology/xian-contracting@4ae7060f8aa09bb0a0dd92930fd22508cbf70810#subdirectory=packages/xian-accounts",
-  "xian-tech-runtime-types @ git+https://github.com/xian-technology/xian-contracting@4ae7060f8aa09bb0a0dd92930fd22508cbf70810#subdirectory=packages/xian-runtime-types",
-  "xian-tech-compiler-core @ git+https://github.com/xian-technology/xian-contracting@4ae7060f8aa09bb0a0dd92930fd22508cbf70810#subdirectory=packages/xian-compiler-core",
-  "xian-tech-vm-core @ git+https://github.com/xian-technology/xian-contracting@4ae7060f8aa09bb0a0dd92930fd22508cbf70810#subdirectory=packages/xian-vm-core",
+  "xian-tech-abci @ git+https://github.com/xian-technology/xian-abci@4a03ead468d8053906f7cf97aef1e5cfd1f08e12",
+  "xian-tech-contracting @ git+https://github.com/xian-technology/xian-contracting@edd47255d946dc732f84c7a7a1101dea60f60993",
+  "xian-tech-accounts @ git+https://github.com/xian-technology/xian-contracting@edd47255d946dc732f84c7a7a1101dea60f60993#subdirectory=packages/xian-accounts",
+  "xian-tech-runtime-types @ git+https://github.com/xian-technology/xian-contracting@edd47255d946dc732f84c7a7a1101dea60f60993#subdirectory=packages/xian-runtime-types",
+  "xian-tech-compiler-core @ git+https://github.com/xian-technology/xian-contracting@edd47255d946dc732f84c7a7a1101dea60f60993#subdirectory=packages/xian-compiler-core",
+  "xian-tech-vm-core @ git+https://github.com/xian-technology/xian-contracting@edd47255d946dc732f84c7a7a1101dea60f60993#subdirectory=packages/xian-vm-core",
 ]
 
 [project.scripts]

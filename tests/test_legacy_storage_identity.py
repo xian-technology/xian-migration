@@ -1,20 +1,20 @@
 """Migration must retain storage identity, including native foreign readers."""
 
 import copy
+import json
 
 import pytest
-import xian_vm_core
 from contracting.storage.driver import Driver
+from legacy_fixtures import run_migrated_call
 from test_legacy_genesis import _legacy_export_data, _options
-from xian.utils.block import apply_state_changes_from_block
-from xian_runtime_types.encoding import decode, encode
+from xian.utils.block import stage_genesis_state
+from xian_runtime_types.encoding import encode
 from xian_runtime_types.time import Datetime
 
 from xian_migration.genesis import (
     LegacyMigrationError,
-    _ReplayClient,
-    _ReplayNonces,
     build_legacy_migration_genesis,
+    decode_legacy_export,
     parse_legacy_export,
     verify_migration_genesis,
 )
@@ -70,7 +70,7 @@ def legacy_collision(request):
             {"key": "con_reader.__code__", "value": reader},
         ]
     )
-    export = parse_legacy_export(decode(encode(data)))
+    export = parse_legacy_export(decode_legacy_export(json.dumps(data)))
     # A reviewed override deliberately removes the conflicting legacy API;
     # it keeps the original storage binding and the reader's existing API.
     override = (
@@ -93,19 +93,18 @@ def test_explicit_override_keeps_native_owner_and_foreign_reads(legacy_collision
     verify_migration_genesis(result.genesis, export, result.report)
     assert result.report["contracts"]["con_collision"]["source"] == "override"
     with Driver(storage_home=tmp_path) as driver:
-        block = decode(encode(result.genesis))["abci_genesis"]
-        apply_state_changes_from_block(_ReplayClient(driver), _ReplayNonces(driver), block)
+        block = json.loads(encode(result.genesis))["abci_genesis"]
+        stage_genesis_state(driver, block)
+        driver.commit()
         driver.flush_cache()
         assert driver.get(f"con_collision.{variable}:alice") == value
         for name in ("con_collision", "con_reader"):
-            output = xian_vm_core.execute_contract(
+            output = run_migrated_call(
                 driver=driver,
                 contract_name=name,
                 function_name="read",
                 kwargs={"token_id": "alice"},
-                context={"signer": "alice", "caller": "alice", "this": name},
                 meter=True,
-                chi_budget_raw=12_000_000,
             )
             assert output.status_code == 0, output.result
             assert output.result == value
@@ -135,7 +134,7 @@ def test_verifier_rejects_old_storage_remapping_reports(legacy_collision):
 
 
 def test_migration_uses_full_utc_instant_for_missing_and_system_timestamps():
-    export = parse_legacy_export(decode(encode(_legacy_export_data())))
+    export = parse_legacy_export(decode_legacy_export(json.dumps(_legacy_export_data())))
     export.contracts["con_lock"].submitted = None
     # The fixture already omits submitted for con_lock, so entry_count is unchanged.
     result = build_legacy_migration_genesis(

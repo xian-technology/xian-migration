@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 `xian-migration` rehearses, offline, the move of a legacy Xian chain (the CPython engine)
-to the archived V1 test configuration. It recovers contract source, recompiles the
+to a V2 application genesis using the current compiler. It recovers contract source, recompiles the
 contracts, carries over state and nonces, and proves the result by replaying it.
 
 Networks on the V2 runtime start from their own genesis and do not need this tool. The
@@ -29,10 +29,12 @@ flowchart LR
 
 ## Status
 
-A rehearsal tool. Passing validation does not settle the open decisions about frozen
+This optional utility is maintained independently of the fresh V2 launch. Passing validation does not settle the open decisions about frozen
 streams and allowance readers, which the [migration guide](docs/MIGRATION.md) describes.
 After a migration, keep the exact tool revision, lockfile, input hashes, report and operator
-decisions for audit. The repo can then be archived.
+decisions for audit. An older rehearsal that targets V1 requires the original tool
+revision and its lockfile. Recompile and rehearse every contract you want to carry
+over to V2. A matching state root alone cannot establish compatible behavior.
 
 ## Quick Start
 

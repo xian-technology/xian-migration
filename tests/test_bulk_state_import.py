@@ -10,7 +10,6 @@ from xian_migration.genesis import (
     LegacyExport,
     LegacyMigrationOptions,
     _Builder,
-    _ReplayNonces,
 )
 
 
@@ -35,7 +34,7 @@ def test_large_imports_and_nonces_persist_without_transaction_write_limits(tmp_p
         importer = builder(driver, tmp_path)
         for key, value in entries.items():
             importer.set(key, value)
-        _ReplayNonces(driver).set_nonce(sender, 18)
+        importer.set(nonce_key, 18)
         driver.commit()
     with Driver(storage_home=storage) as reopened:
         assert {key: reopened.get(key) for key in entries} == entries

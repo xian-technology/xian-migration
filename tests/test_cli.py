@@ -97,6 +97,8 @@ def test_cli_explicit_overrides_and_validator_are_reported(tmp_path):
         f"con_lock={override}",
         "--report",
         str(tmp_path / "review.json"),
+        "--skip-contract",
+        "con_tok",
         "--no-compat-rewrites",
         "--no-collision-renames",
         "--keep-masternode-holdings",
